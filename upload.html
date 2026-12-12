@@ -56,11 +56,34 @@ var CODE = new URLSearchParams(location.search).get('c') || '';
 var INFO = null, BUSY = {}, PICKED = false, LIST = null;
 function $(id) { return document.getElementById(id); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var QUEUE = Promise.resolve();
+function call1(fn, args) {
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 40000);
+  return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), signal: ctl.signal })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { clearTimeout(t); if (!j.ok) throw new Error(j.error); return j.result; }, function (e) { clearTimeout(t); throw e; });
+}
+/* 서버 요청은 한 번에 하나씩 보내고, 응답이 없으면 두 번까지 다시 시도합니다. */
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
-  return fetch(API_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
-    .then(function (r) { return r.json(); })
-    .then(function (j) { if (!j.ok) throw new Error(j.error); return j.result; });
+  var run = function (left) {
+    return call1(fn, args).catch(function (e) {
+      var net = e && (e.name === 'AbortError' || e instanceof TypeError || e instanceof SyntaxError);
+      if (net && left > 0) return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return run(left - 1); });
+      if (net) throw new Error('인터넷 연결이 불안정합니다. 잠시 후 다시 시도해 주세요.');
+      throw e;
+    });
+  };
+  var p = QUEUE.then(function () { return run(2); });
+  QUEUE = p.catch(function () {});
+  return p;
+}
+var PROG = {};
+function setProg(k, pct, text) {
+  PROG[k] = { pct: pct, text: text };
+  var bar = $('bar_' + k), txt = $('txt_' + k);
+  if (bar) { bar.style.display = 'block'; bar.firstChild.style.width = pct + '%'; }
+  if (txt) txt.textContent = text;
 }
 function fail(msg) {
   $('root').innerHTML = '<div class="card center"><div style="font-size:34px">⚠️</div><h1 style="font-size:22px">' + esc(msg) + '</h1><p class="mut">문의: findigusa@gmail.com</p></div>';
@@ -78,7 +101,7 @@ function render() {
     INFO.slots.map(function (s) {
       return '<div class="slot' + (s.done ? ' done' : '') + '" id="slot_' + s.k + '" data-k="' + s.k + '">' +
         '<div class="ic">' + (s.done ? '✓' : '⬆') + '</div>' +
-        '<div class="n"><b>' + esc(s.n) + '</b><span id="txt_' + s.k + '">' + (s.done ? esc(s.info) : '파일을 끌어다 놓거나 선택해 주세요') + '</span>' +
+        '<div class="n"><b>' + esc(s.n) + '</b><span id="txt_' + s.k + '">' + (s.done ? esc(s.info) : '파일 선택을 눌러 올려 주세요') + '</span>' +
         '<div class="bar" id="bar_' + s.k + '"><i></i></div><div class="err" id="err_' + s.k + '"></div></div>' +
         (s.done
           ? '<div class="acts"><span class="ok">✓ 제출 완료</span><button class="btn sm" onclick="$(\'f_' + s.k + '\').click()">다시 올리기</button></div>'
@@ -91,6 +114,7 @@ function render() {
       : '<div class="finish left">아직 ' + (n - done) + '개 남았어요. 남은 항목의 <b>파일 선택</b>을 눌러 올려 주세요.</div>') + '</div>' +
     '<p class="small mut" style="text-align:center;margin-top:18px">회사명을 잘못 골랐다면 위의 다른 업체 선택을 눌러 주세요.<br>문의: ' + esc(INFO.contact) + '</p>';
   $('root').innerHTML = html;
+  Object.keys(BUSY).forEach(function (k) { if (BUSY[k] && PROG[k]) setProg(k, PROG[k].pct, PROG[k].text); });
   INFO.slots.forEach(function (s) {
     var el = $('slot_' + s.k);
     ['dragenter', 'dragover'].forEach(function (ev) { el.addEventListener(ev, function (e) { e.preventDefault(); el.classList.add('drag'); }); });
@@ -105,14 +129,12 @@ function pick(k, file) {
   var ext = file.name.split('.').pop().toLowerCase();
   if (INFO.ext.indexOf(ext) < 0) return setErr(k, 'ai, psd, eps, pdf 원본 파일만 올릴 수 있어요. jpg나 png만 있다면 디자인 담당자에게 원본 파일을 요청해 주세요.');
   BUSY[k] = true;
-  var bar = $('bar_' + k), txt = $('txt_' + k);
-  bar.style.display = 'block'; bar.firstChild.style.width = '2%';
-  txt.textContent = file.name + ' · 업로드 준비 중... 잠시만 기다려 주세요';
+  setProg(k, 2, file.name + ' · 업로드 준비 중... 잠시만 기다려 주세요');
   call('logoUploadLink', CODE, k, file.name, file.size).then(function (r) {
     return new Promise(function (res, rej) {
       var x = new XMLHttpRequest();
       x.open('PUT', r.url);
-      x.upload.onprogress = function (e) { if (e.lengthComputable) { var p = Math.max(2, Math.round(e.loaded / e.total * 100)); bar.firstChild.style.width = p + '%'; txt.textContent = file.name + ' · ' + p + '%'; } };
+      x.upload.onprogress = function (e) { if (e.lengthComputable) { var p = Math.max(2, Math.round(e.loaded / e.total * 100)); setProg(k, p, file.name + ' · ' + p + '% 올리는 중'); } };
       x.onload = function () {
         if (x.status >= 200 && x.status < 300) { try { res({ stamp: r.stamp, id: JSON.parse(x.responseText).id }); } catch (e) { rej(new Error('업로드 확인에 실패했습니다. 다시 시도해 주세요.')); } }
         else rej(new Error('업로드에 실패했습니다 (' + x.status + '). 다시 시도해 주세요.'));
@@ -121,12 +143,12 @@ function pick(k, file) {
       x.send(file);
     });
   }).then(function (u) {
-    txt.textContent = file.name + ' · 저장 확인 중... 창을 닫지 마세요 (10초 정도)';
+    setProg(k, 100, file.name + ' · 저장 확인 중... 창을 닫지 마세요 (10초 정도)');
     return call('logoUploadDone', CODE, k, file.name, u.stamp, u.id);
   }).then(function (info) {
-    BUSY[k] = false; INFO = info; render();
+    BUSY[k] = false; delete PROG[k]; INFO = info; render();
   }).catch(function (e) {
-    BUSY[k] = false; render(); setErr(k, e.message);
+    BUSY[k] = false; delete PROG[k]; render(); setErr(k, e.message);
   });
 }
 window.addEventListener('beforeunload', function (e) { if (Object.keys(BUSY).some(function (k) { return BUSY[k]; })) { e.preventDefault(); e.returnValue = ''; } });
@@ -137,7 +159,7 @@ function choose() {
       '<div class="mut">' + esc(LIST.event) + '</div>' +
       '<div class="card"><label for="co" style="display:block;font-weight:800;margin-bottom:8px">회사명을 선택해 주세요</label>' +
       '<select id="co" class="sel"><option value="">회사명 선택</option>' + LIST.companies.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select>' +
-      '<button class="btn pri" style="width:100%;margin-top:12px;padding:14px" onclick="openCo()">제출 화면 열기</button>' +
+      '<button id="openBtn" class="btn pri" style="width:100%;margin-top:12px;padding:14px" onclick="openCo()">제출 화면 열기</button>' +
       '<div class="err" id="err_pick"></div>' +
       '<p class="small mut" style="margin-top:14px">목록에 회사명이 없으면 참가 신청서를 먼저 제출해 주세요. <a href="' + esc(LIST.applyUrl) + '" style="color:var(--g);font-weight:700">참가 신청서</a></p></div>' +
       '<p class="small mut" style="text-align:center;margin-top:18px">문의: ' + esc(LIST.contact) + '</p>';
@@ -150,13 +172,18 @@ function openCo() {
   var name = $('co').value;
   if (!name) { $('err_pick').textContent = '회사명을 선택해 주세요.'; return; }
   $('err_pick').textContent = '';
+  var btn = $('openBtn'); btn.disabled = true; btn.textContent = '불러오는 중... 잠시만 기다려 주세요';
+  var reset = function () { btn.disabled = false; btn.textContent = '제출 화면 열기'; };
   call('logoByCompany', name).then(function (info) {
+    reset();
     if (!info.applied) {
-      $('err_pick').innerHTML = esc(name) + '은(는) 아직 참가 신청서가 접수되지 않았습니다. <a href="' + esc(info.applyUrl) + '" style="color:var(--g)">참가 신청서</a>를 먼저 제출해 주세요.';
+      $('err_pick').innerHTML = '<div style="background:#fff8ec;border:1px solid #f1dfbf;border-radius:12px;padding:14px;margin-top:12px;color:#5b4a2c;font-size:15px">'
+        + '<b>' + esc(name) + '</b>의 참가 신청서가 아직 접수되지 않았습니다.<br>로고 파일은 <b>참가 신청서를 먼저 제출한 뒤</b> 올리실 수 있습니다.'
+        + '<a class="btn pri" style="display:flex;margin-top:12px;padding:14px;text-decoration:none" href="' + esc(info.applyUrl) + '">참가 신청서 먼저 작성하기</a></div>';
       return;
     }
     CODE = info.code; INFO = info; PICKED = true; render(); window.scrollTo(0, 0);
-  }).catch(function (e) { $('err_pick').textContent = e.message; });
+  }).catch(function (e) { reset(); $('err_pick').textContent = e.message; });
 }
 if (!CODE) choose();
 else call('logoInfo', CODE).then(function (info) { INFO = info; render(); }).catch(function (e) { fail(e.message); });
