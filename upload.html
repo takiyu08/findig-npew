@@ -35,9 +35,16 @@ h1{font-size:28px;margin:12px 0 4px;letter-spacing:-.6px}
 .btn.pri{background:linear-gradient(90deg,var(--g),var(--g2));color:#fff;border:0}
 .btn:disabled{opacity:.55;cursor:default}
 .err{color:var(--red);font-size:13px;margin-top:4px}
+.acts{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+.ok{display:inline-flex;align-items:center;gap:6px;background:var(--g);color:#fff;border-radius:11px;padding:10px 16px;font-weight:800;white-space:nowrap}
+.btn.sm{padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut)}
+.finish{border-radius:16px;padding:18px;margin-top:16px;text-align:center;font-weight:700}
+.finish.left{background:#fff8ec;border:1px solid #f1dfbf;color:#5b4a2c}
+.finish.all{background:var(--g);color:#fff;font-size:17px}
+.finish.all small{display:block;font-weight:500;font-size:14px;opacity:.9;margin-top:4px}
 .center{text-align:center;padding:60px 20px}
 .sel{width:100%;padding:13px;border:1px solid #cfd8d1;border-radius:11px;font:inherit;font-size:16px;background:#fff;color:inherit}
-@media(max-width:560px){.slot{flex-wrap:wrap}.slot .btn{width:100%}h1{font-size:24px}}
+@media(max-width:560px){.slot{flex-wrap:wrap}.slot>.btn,.acts{width:100%}.acts .ok,.acts .btn{flex:1}h1{font-size:24px}}
 </style>
 </head>
 <body>
@@ -66,17 +73,22 @@ function render() {
     '<div class="card"><div style="display:flex;justify-content:space-between;font-weight:800"><span>제출 현황</span><span>' + done + ' / ' + n + '</span></div>' +
     '<div class="prog"><div class="track"><div class="fill" style="width:' + (done / n * 100) + '%"></div></div></div>' +
     (INFO.deadline ? '<div class="small mut" style="margin-top:8px">제출 마감: <b style="color:var(--ink)">' + esc(INFO.deadline) + '</b></div>' : '') +
-    (done === n ? '<div class="small" style="margin-top:8px;color:var(--g);font-weight:700">모든 파일이 제출되었습니다. 감사합니다. 이제 창을 닫으셔도 됩니다.</div>' : '') + '</div>' +
-    '<div class="card"><div class="notice"><ul style="margin:0"><li>가능 형식: <b>ai, psd, eps, pdf</b> (jpg, png 불가)</li><li>실제 인쇄 크기에 맞는 고화질 원본 파일 (용량 제한 없음)</li><li>다시 올리면 새 파일이 최신 파일로 등록됩니다.</li></ul></div>' +
+    '</div>' +
+    '<div class="card"><div class="notice"><ul style="margin:0"><li><b>파일을 올리면 바로 제출됩니다.</b> 따로 누를 제출 버튼은 없어요.</li><li>가능 형식: <b>ai, psd, eps, pdf</b> (jpg, png 불가)</li><li>실제 인쇄 크기에 맞는 고화질 원본 파일 (용량 제한 없음)</li><li>다시 올리면 새 파일이 최신 파일로 등록됩니다.</li></ul></div>' +
     INFO.slots.map(function (s) {
       return '<div class="slot' + (s.done ? ' done' : '') + '" id="slot_' + s.k + '" data-k="' + s.k + '">' +
         '<div class="ic">' + (s.done ? '✓' : '⬆') + '</div>' +
         '<div class="n"><b>' + esc(s.n) + '</b><span id="txt_' + s.k + '">' + (s.done ? esc(s.info) : '파일을 끌어다 놓거나 선택해 주세요') + '</span>' +
         '<div class="bar" id="bar_' + s.k + '"><i></i></div><div class="err" id="err_' + s.k + '"></div></div>' +
-        '<button class="btn' + (s.done ? '' : ' pri') + '" onclick="$(\'f_' + s.k + '\').click()">' + (s.done ? '다시 올리기' : '파일 선택') + '</button>' +
+        (s.done
+          ? '<div class="acts"><span class="ok">✓ 제출 완료</span><button class="btn sm" onclick="$(\'f_' + s.k + '\').click()">다시 올리기</button></div>'
+          : '<button class="btn pri" onclick="$(\'f_' + s.k + '\').click()">파일 선택</button>') +
         '<input type="file" id="f_' + s.k + '" accept=".ai,.psd,.eps,.pdf" style="display:none" onchange="pick(\'' + s.k + '\', this.files[0]); this.value=\'\'">' +
         '</div>';
-    }).join('') + '</div>' +
+    }).join('') +
+    (done === n
+      ? '<div class="finish all">✓ 4종 모두 제출 완료되었습니다<small>운영사무국에 자동으로 전달되었습니다. 이제 창을 닫으셔도 됩니다.</small></div>'
+      : '<div class="finish left">아직 ' + (n - done) + '개 남았어요. 남은 항목의 <b>파일 선택</b>을 눌러 올려 주세요.</div>') + '</div>' +
     '<p class="small mut" style="text-align:center;margin-top:18px">회사명을 잘못 골랐다면 위의 다른 업체 선택을 눌러 주세요.<br>문의: ' + esc(INFO.contact) + '</p>';
   $('root').innerHTML = html;
   INFO.slots.forEach(function (s) {
