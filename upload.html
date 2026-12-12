@@ -77,7 +77,7 @@ function render() {
         '<input type="file" id="f_' + s.k + '" accept=".ai,.psd,.eps,.pdf" style="display:none" onchange="pick(\'' + s.k + '\', this.files[0]); this.value=\'\'">' +
         '</div>';
     }).join('') + '</div>' +
-    '<p class="small mut" style="text-align:center;margin-top:18px">이 페이지는 업체 전용 링크입니다. 외부에 공유하지 마세요.<br>문의: ' + esc(INFO.contact) + '</p>';
+    '<p class="small mut" style="text-align:center;margin-top:18px">회사명을 잘못 골랐다면 위의 다른 업체 선택을 눌러 주세요.<br>문의: ' + esc(INFO.contact) + '</p>';
   $('root').innerHTML = html;
   INFO.slots.forEach(function (s) {
     var el = $('slot_' + s.k);
