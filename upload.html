@@ -66,7 +66,7 @@ function render() {
     '<div class="card"><div style="display:flex;justify-content:space-between;font-weight:800"><span>제출 현황</span><span>' + done + ' / ' + n + '</span></div>' +
     '<div class="prog"><div class="track"><div class="fill" style="width:' + (done / n * 100) + '%"></div></div></div>' +
     (INFO.deadline ? '<div class="small mut" style="margin-top:8px">제출 마감: <b style="color:var(--ink)">' + esc(INFO.deadline) + '</b></div>' : '') +
-    (done === n ? '<div class="small" style="margin-top:8px;color:var(--g);font-weight:700">모든 파일이 제출되었습니다. 감사합니다.</div>' : '') + '</div>' +
+    (done === n ? '<div class="small" style="margin-top:8px;color:var(--g);font-weight:700">모든 파일이 제출되었습니다. 감사합니다. 이제 창을 닫으셔도 됩니다.</div>' : '') + '</div>' +
     '<div class="card"><div class="notice"><ul style="margin:0"><li>가능 형식: <b>ai, psd, eps, pdf</b> (jpg, png 불가)</li><li>실제 인쇄 크기에 맞는 고화질 원본 파일 (용량 제한 없음)</li><li>다시 올리면 새 파일이 최신 파일로 등록됩니다.</li></ul></div>' +
     INFO.slots.map(function (s) {
       return '<div class="slot' + (s.done ? ' done' : '') + '" id="slot_' + s.k + '" data-k="' + s.k + '">' +
@@ -91,11 +91,11 @@ function pick(k, file) {
   if (!file || BUSY[k]) return;
   setErr(k, '');
   var ext = file.name.split('.').pop().toLowerCase();
-  if (INFO.ext.indexOf(ext) < 0) return setErr(k, 'ai, psd, eps, pdf 파일만 올릴 수 있습니다.');
+  if (INFO.ext.indexOf(ext) < 0) return setErr(k, 'ai, psd, eps, pdf 원본 파일만 올릴 수 있어요. jpg나 png만 있다면 디자인 담당자에게 원본 파일을 요청해 주세요.');
   BUSY[k] = true;
   var bar = $('bar_' + k), txt = $('txt_' + k);
   bar.style.display = 'block'; bar.firstChild.style.width = '2%';
-  txt.textContent = file.name + ' · 준비 중...';
+  txt.textContent = file.name + ' · 업로드 준비 중... 잠시만 기다려 주세요';
   call('logoUploadLink', CODE, k, file.name, file.size).then(function (r) {
     return new Promise(function (res, rej) {
       var x = new XMLHttpRequest();
@@ -109,7 +109,7 @@ function pick(k, file) {
       x.send(file);
     });
   }).then(function (u) {
-    txt.textContent = file.name + ' · 확인 중...';
+    txt.textContent = file.name + ' · 저장 확인 중... 창을 닫지 마세요 (10초 정도)';
     return call('logoUploadDone', CODE, k, file.name, u.stamp, u.id);
   }).then(function (info) {
     BUSY[k] = false; INFO = info; render();
