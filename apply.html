@@ -274,8 +274,10 @@ function submitForm() {
     $('root').innerHTML = '<div class="card done-card"><div class="ok">✓</div><h1 style="font-size:26px">' + (r.updated ? '수정 내용이 반영되었습니다' : '신청이 접수되었습니다') + '</h1>' +
       '<p class="mut">접수번호 <b style="color:var(--ink)">' + esc(r.no) + '</b></p>' +
       (r.total ? '<p>추가 전력·비품 합계 <b>' + money(r.total) + '</b></p>' : '') +
-      (r.code ? '<p><a class="btn pri big" style="text-decoration:none" href="upload.html?c=' + encodeURIComponent(r.code) + '">로고 파일 제출하기</a></p>' : '') +
-      '<p class="mut">' + (r.mail ? esc(d.email) + '로 접수 확인 메일을 보냈습니다. 입금 계좌와 로고 제출 링크가 함께 안내되어 있습니다.' : '확인 메일 발송이 지연되고 있습니다. 운영사무국에서 따로 연락드리겠습니다.') + '</p>' +
+      (r.code ? '<div style="background:#e8f3ea;border-radius:14px;padding:16px;margin:18px 0;text-align:left"><b style="color:var(--g);font-size:16px">다음 할 일: 로고 파일 올리기</b><br>'
+        + '<span class="mut" style="font-size:14px">지금 바로 올리셔도 되고, 파일이 준비되면 확인 메일의 링크로 나중에 올리셔도 됩니다.</span>'
+        + '<a class="btn pri big" style="text-decoration:none;display:flex;margin-top:12px" href="upload.html?c=' + encodeURIComponent(r.code) + '">로고 파일 올리러 가기</a></div>' : '') +
+      '<p class="mut">' + (r.mail ? esc(d.email) + '로 접수 확인 메일을 보냈습니다. ' + (r.total ? '인보이스와 입금 계좌, ' : '') + '로고 제출 링크가 함께 들어 있습니다.' : '확인 메일 발송이 지연되고 있습니다. 운영사무국에서 따로 연락드리겠습니다.') + '</p>' +
       '<p class="mut small">내용을 고치려면 이 페이지를 다시 열어 같은 회사명과 이메일로 제출해 주세요.<br>문의: findigusa@gmail.com</p></div>';
   }).catch(function (e) { $('spin').classList.remove('on'); $('submitBtn').disabled = false; showErr(e.message); });
 }
